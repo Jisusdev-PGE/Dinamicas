@@ -3,176 +3,218 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ranking Michael Jackson</title>
+<title>Quiz Michael Jackson</title>
 <style>
-:root{--bg:#0e0d10;--card:#1b191f;--line:#322e3a;--tx:#f5f2ea;--mut:#a39dad;--gold:#e8bd4a;--red:#e05a5a}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,sans-serif}
+body{margin:0;background:#0e0d10;color:#f5f2ea;font:16px/1.45 system-ui,sans-serif}
 main{max-width:520px;margin:0 auto;padding:24px 16px 60px}
-h1{margin:0;font-size:1.8rem;color:var(--gold)}
-h2{font-size:1.1rem;margin:28px 0 10px}
-p{color:var(--mut);margin:6px 0 14px}
-input,button{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:11px 14px}
+h1{margin:0;font-size:1.8rem;color:#e8bd4a}
+p,small{color:#a39dad}
+input,button{font:inherit;border-radius:10px;border:1px solid #322e3a;background:#1b191f;color:#f5f2ea;padding:12px 14px}
+input,button{width:100%;margin-bottom:8px}
 button{cursor:pointer}
-button:disabled{opacity:.35;cursor:default}
-.main{background:var(--gold);border-color:var(--gold);color:#17130a;font-weight:700}
-.full{width:100%}
-form{display:flex;gap:8px}
-form input{flex:1;min-width:0}
-.pool{display:grid;gap:8px}
-.pool button{text-align:left;display:flex;justify-content:space-between;gap:8px}
-small{color:var(--mut);white-space:nowrap}
-ol{list-style:none;margin:0;padding:0}
-li{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px}
-li b{width:1.8em;color:var(--gold)}
-li span{flex:1}
-li button{padding:6px 11px}
-.scale{font-weight:700;font-size:.85rem;margin:6px 2px}
-.bad{color:var(--red)}.good{color:var(--gold)}
-.res{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px}
-.res h3{margin:0 0 6px}
-.res div{display:flex;gap:8px}
-.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+button:disabled{cursor:default}
+.main{background:#e8bd4a;border-color:#e8bd4a;color:#17130a;font-weight:700}
+#opciones button{text-align:left}
+#opciones .ok{background:#1f5c36;border-color:#3fae68}
+#opciones .mal{background:#6b2424;border-color:#e05a5a}
+#tiempo{font-size:3rem;font-weight:800;text-align:center}
+progress{width:100%;height:8px;accent-color:#e8bd4a}
+a{color:#e8bd4a}
+li{margin-bottom:4px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-<h1>Ranking Michael Jackson</h1>
-<p>Ordena sus álbumes de <strong>Muy malo</strong> a <strong>Good</strong>.</p>
+<h1>Quiz Michael Jackson</h1>
 
-<section id="registro">
-  <h2>Regístrate</h2>
+<section id="inicio">
+  <p>10 canciones. Tienes 15 segundos para adivinar cada una entre 5 opciones. Sube el volumen.</p>
   <form id="form">
-    <input id="nombre" placeholder="Tu nombre" maxlength="30" autocomplete="name" required>
-    <button class="main">Empezar</button>
+    <input id="nombre" placeholder="Tu nombre" maxlength="30" required>
+    <button id="empezar" class="main" disabled>Cargando canciones…</button>
   </form>
+  <button id="reintentar" hidden>Reintentar</button>
 </section>
 
 <section id="juego" hidden>
-  <h2 id="saludo"></h2>
-  <p>Toca los álbumes empezando por el peor. Después puedes moverlos con las flechas.</p>
-  <div id="pool" class="pool"></div>
-  <div class="scale bad">▼ Muy malo</div>
-  <ol id="orden"></ol>
-  <div class="scale good">▲ Good</div>
-  <div class="row">
-    <button id="guardar" class="main full" disabled>Guardar mi ranking</button>
-    <button id="cancelar" class="full">Cambiar de nombre</button>
-  </div>
+  <p id="estado"></p>
+  <div id="tiempo">15</div>
+  <progress id="barra" max="15" value="15"></progress>
+  <p id="mensaje" aria-live="polite"></p>
+  <button id="sonar" class="main" hidden>▶ Tocar la canción</button>
+  <div id="opciones"></div>
+  <button id="siguiente" class="main" hidden>Siguiente</button>
 </section>
 
 <section>
-  <h2>Resultados</h2>
-  <div id="resultados"></div>
+  <h2>Puntajes en este dispositivo</h2>
+  <ol id="puntajes"></ol>
 </section>
+<p><small>Adelantos de audio proporcionados por iTunes.</small></p>
 </main>
 
 <script>
-const ALBUMES = [
-  ["Got to Be There",1972],["Ben",1972],["Music & Me",1973],["Forever, Michael",1975],
-  ["Off the Wall",1979],["Thriller",1982],["Bad",1987],["Dangerous",1991],
-  ["HIStory",1995],["Blood on the Dance Floor",1997,"remix"],["Invincible",2001],
-  ["Michael",2010,"póstumo"],["Xscape",2014,"póstumo"]
-];
-const KEY = "rankingMJ";
+const RONDAS = 10, SEGUNDOS = 15, KEY = "quizMJ";
 const $ = id => document.getElementById(id);
-let guardados = [];
-try {
-  const d = JSON.parse(localStorage.getItem(KEY));
-  if (Array.isArray(d)) guardados = d.filter(r => r && typeof r.nombre === "string" && Array.isArray(r.orden));
-} catch {}
-let nombre = "", orden = [];
+const audio = new Audio();
+let canciones = [], ronda, puntos, aciertos, preguntas, nombre, reloj, resta, abierta = false;
+let puntajes = [];
+try { const d = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(d)) puntajes = d; } catch {}
 
-function persistir(){
-  try { localStorage.setItem(KEY, JSON.stringify(guardados)); }
-  catch { alert("Este navegador no permite guardar. El ranking se perderá al cerrar la página."); }
-}
-function el(tag, texto, clase){
-  const e = document.createElement(tag);
-  if (texto != null) e.textContent = texto;
-  if (clase) e.className = clase;
-  return e;
-}
-function boton(texto, etiqueta, accion){
-  const b = el("button", texto);
-  b.type = "button";
-  b.setAttribute("aria-label", etiqueta);
-  b.onclick = accion;
-  return b;
-}
-function mover(i, j){ [orden[i], orden[j]] = [orden[j], orden[i]]; pintar(); }
+const mezclar = a => {
+  a = [...a];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
 
-function pintar(){
-  $("pool").replaceChildren(...ALBUMES.filter(a => !orden.includes(a[0])).map(([t, año, tipo]) => {
-    const b = boton("", "Agregar " + t, () => { orden.push(t); pintar(); });
-    b.append(el("span", t), el("small", tipo ? `${año} · ${tipo}` : año));
+// JSONP: la API de iTunes no siempre permite fetch desde otra web
+function pedir(url){
+  return new Promise((ok, fallo) => {
+    const cb = "it" + Math.random().toString(36).slice(2), s = document.createElement("script");
+    const fin = () => { clearTimeout(t); delete window[cb]; s.remove(); };
+    const t = setTimeout(() => { fin(); fallo(); }, 15000);
+    window[cb] = d => { fin(); ok(d.results || []); };
+    s.onerror = () => { fin(); fallo(); };
+    s.src = url + "&callback=" + cb;
+    document.body.append(s);
+  });
+}
+
+async function cargar(){
+  $("reintentar").hidden = true;
+  $("empezar").textContent = "Cargando canciones…";
+  const res = await Promise.allSettled([
+    pedir("https://itunes.apple.com/lookup?id=32940&entity=song&limit=200"),
+    pedir("https://itunes.apple.com/search?term=michael+jackson&media=music&entity=song&limit=200")
+  ]);
+  const unicas = new Map();
+  res.flatMap(r => r.value || []).forEach(s => {
+    if (!s.previewUrl || !s.trackName || !/michael jackson/i.test(s.artistName)) return;
+    if (/remix|\bmix\b|karaoke|instrumental|acapella|a cappella|megamix|interlude|interview/i.test(s.trackName)) return;
+    const titulo = s.trackName.replace(/\s*[([].*?[)\]]/g, "").replace(/\s+-\s+.*$/, "").trim();
+    const clave = titulo.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (clave && !unicas.has(clave))
+      unicas.set(clave, { titulo, audio: s.previewUrl, album: s.collectionName, link: s.trackViewUrl });
+  });
+  canciones = [...unicas.values()];
+  if (canciones.length >= RONDAS) {
+    $("empezar").disabled = false;
+    $("empezar").textContent = "Empezar";
+  } else {
+    $("empezar").textContent = "No se pudieron cargar las canciones";
+    $("reintentar").hidden = false;
+  }
+}
+
+function pregunta(){
+  const c = preguntas[ronda];
+  abierta = false;
+  clearInterval(reloj);
+  resta = SEGUNDOS;
+  $("tiempo").textContent = $("barra").value = SEGUNDOS;
+  $("estado").textContent = `${nombre} · Canción ${ronda + 1} de ${RONDAS} · ${puntos} puntos`;
+  $("mensaje").textContent = "Cargando audio…";
+  $("siguiente").hidden = true;
+  const otras = mezclar(canciones.filter(x => x.titulo !== c.titulo)).slice(0, 4);
+  $("opciones").replaceChildren(...mezclar([c, ...otras]).map(o => {
+    const b = document.createElement("button");
+    b.textContent = o.titulo;
+    b.disabled = true;
+    b.onclick = () => responder(b);
     return b;
   }));
-  $("orden").replaceChildren(...orden.map((t, i) => {
-    const li = el("li");
-    const sube = boton("↑", "Subir " + t, () => mover(i, i - 1));
-    const baja = boton("↓", "Bajar " + t, () => mover(i, i + 1));
-    sube.disabled = i === 0;
-    baja.disabled = i === orden.length - 1;
-    li.append(el("b", i + 1), el("span", t), sube, baja,
-      boton("✕", "Quitar " + t, () => { orden.splice(i, 1); pintar(); }));
-    return li;
-  }));
-  const faltan = ALBUMES.length - orden.length;
-  $("guardar").disabled = faltan > 0;
-  $("guardar").textContent = faltan ? `Faltan ${faltan} álbumes` : "Guardar mi ranking";
+  audio.src = c.audio;
+  sonar();
 }
 
-function comoTexto(r){
-  return `Ranking de ${r.nombre} (de muy malo a Good)\n` + r.orden.map((t, i) => `${i + 1}. ${t}`).join("\n");
+function sonar(){
+  $("sonar").hidden = true;
+  audio.play().catch(e => {
+    if (e.name === "NotAllowedError") $("sonar").hidden = false;
+  });
 }
-function pintarResultados(){
-  if (!guardados.length) return $("resultados").replaceChildren(el("p", "Todavía no hay rankings guardados."));
-  $("resultados").replaceChildren(...guardados.map((r, n) => {
-    const card = el("div", null, "res");
-    card.append(el("h3", r.nombre));
-    r.orden.forEach((t, i) => {
-      const nota = i === 0 ? "Muy malo" : i === r.orden.length - 1 ? "Good" : "";
-      const fila = el("div");
-      fila.append(el("strong", `${i + 1}.`), el("span", t), el("small", nota));
-      card.append(fila);
-    });
-    const acciones = el("div", null, "row");
-    const copiar = boton("Copiar", "Copiar ranking de " + r.nombre, async () => {
-      try { await navigator.clipboard.writeText(comoTexto(r)); copiar.textContent = "Copiado ✓"; }
-      catch { prompt("Copia el texto:", comoTexto(r)); }
-    });
-    acciones.append(copiar, boton("Borrar", "Borrar ranking de " + r.nombre, () => {
-      if (confirm(`¿Borrar el ranking de ${r.nombre}?`)) { guardados.splice(n, 1); persistir(); pintarResultados(); }
-    }));
-    card.append(acciones);
-    return card;
+
+// El tiempo corre solo cuando la canción ya suena
+audio.onplaying = () => {
+  if (abierta || !$("siguiente").hidden || $("juego").hidden) return;
+  abierta = true;
+  $("sonar").hidden = true;
+  $("mensaje").textContent = "¿Qué canción es?";
+  [...$("opciones").children].forEach(b => b.disabled = false);
+  const limite = Date.now() + SEGUNDOS * 1000;
+  reloj = setInterval(() => {
+    const quedan = Math.max(0, (limite - Date.now()) / 1000);
+    resta = Math.ceil(quedan);
+    $("tiempo").textContent = resta;
+    $("barra").value = quedan;
+    if (!quedan) responder(null);
+  }, 100);
+};
+audio.onerror = () => {
+  if ($("juego").hidden) return;
+  // Si un audio falla, se cambia por otra canción
+  const libres = canciones.filter(x => !preguntas.includes(x));
+  if (!abierta && libres.length) { preguntas[ronda] = mezclar(libres)[0]; pregunta(); }
+};
+
+function responder(elegido){
+  if (!abierta) return;
+  abierta = false;
+  clearInterval(reloj);
+  audio.pause();
+  const c = preguntas[ronda];
+  [...$("opciones").children].forEach(b => {
+    b.disabled = true;
+    if (b.textContent === c.titulo) b.classList.add("ok");
+  });
+  const acierto = elegido && elegido.textContent === c.titulo;
+  if (acierto) { aciertos++; puntos += 100 + resta * 10; }
+  else if (elegido) elegido.classList.add("mal");
+  const link = document.createElement("a");
+  link.href = c.link; link.target = "_blank"; link.rel = "noopener";
+  link.textContent = "Escuchar en Apple Music";
+  $("mensaje").replaceChildren(
+    `${acierto ? "¡Correcto!" : elegido ? "Fallaste." : "Se acabó el tiempo."} Era «${c.titulo}» (${c.album}). `, link);
+  $("estado").textContent = `${nombre} · Canción ${ronda + 1} de ${RONDAS} · ${puntos} puntos`;
+  $("siguiente").textContent = ronda + 1 < RONDAS ? "Siguiente" : "Guardar resultado";
+  $("siguiente").hidden = false;
+}
+
+function pintarPuntajes(){
+  $("puntajes").replaceChildren(...puntajes.map(p => {
+    const li = document.createElement("li");
+    li.textContent = `${p.nombre}: ${p.puntos} puntos (${p.aciertos}/${RONDAS})`;
+    return li;
   }));
 }
-function mostrar(jugando){ $("registro").hidden = jugando; $("juego").hidden = !jugando; }
 
 $("form").onsubmit = e => {
   e.preventDefault();
   nombre = $("nombre").value.trim();
   if (!nombre) return;
-  const previo = guardados.find(r => r.nombre.toLowerCase() === nombre.toLowerCase());
-  orden = previo ? previo.orden.filter(t => ALBUMES.some(a => a[0] === t)) : [];
-  $("saludo").textContent = "Turno de " + nombre;
-  mostrar(true);
-  pintar();
+  ronda = puntos = aciertos = 0;
+  preguntas = mezclar(canciones).slice(0, RONDAS);
+  $("inicio").hidden = true;
+  $("juego").hidden = false;
+  pregunta();
 };
-$("cancelar").onclick = () => mostrar(false);
-$("guardar").onclick = () => {
-  guardados = guardados.filter(r => r.nombre.toLowerCase() !== nombre.toLowerCase());
-  guardados.unshift({ nombre, orden: [...orden] });
-  persistir();
-  pintarResultados();
+$("sonar").onclick = sonar;
+$("siguiente").onclick = () => {
+  if (++ronda < RONDAS) return pregunta();
+  puntajes.push({ nombre, puntos, aciertos });
+  puntajes.sort((a, b) => b.puntos - a.puntos);
+  puntajes = puntajes.slice(0, 20);
+  try { localStorage.setItem(KEY, JSON.stringify(puntajes)); } catch {}
+  pintarPuntajes();
+  $("juego").hidden = true;
+  $("inicio").hidden = false;
   $("nombre").value = "";
-  mostrar(false);
-  $("resultados").scrollIntoView({ behavior: "smooth" });
 };
-pintarResultados();
+$("reintentar").onclick = cargar;
+pintarPuntajes();
+cargar();
 </script>
 </body>
 </html>
